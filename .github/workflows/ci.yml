@@ -1,0 +1,76 @@
+name: FastAPI React CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and Test Application
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v6
+
+      - name: Check Docker version
+        run: docker --version
+
+      - name: Check Docker Compose version
+        run: docker compose version
+
+      - name: Validate Docker Compose configuration
+        run: docker compose config
+
+      - name: Build Docker images
+        run: docker compose build
+
+      - name: Start application
+        run: docker compose up -d
+
+      - name: Show running containers
+        run: docker compose ps
+
+      - name: Wait for backend
+        run: |
+          for i in {1..30}; do
+            if curl --fail http://localhost:8000/todo; then
+              echo "Backend is ready"
+              exit 0
+            fi
+            echo "Waiting for backend..."
+            sleep 2
+          done
+          echo "Backend failed to start"
+          docker compose logs
+          exit 1
+
+      - name: Test FastAPI backend
+        run: |
+          curl --fail http://localhost:8000/todo
+          echo "Backend API test passed"
+
+      - name: Test frontend
+        run: |
+          curl --fail http://localhost:8080
+          echo "Frontend test passed"
+
+      - name: Test frontend to backend proxy
+        run: |
+          curl --fail http://localhost:8080/api/todo
+          echo "Frontend → Nginx → FastAPI test passed"
+
+      - name: Show application logs
+        if: always()
+        run: docker compose logs
+
+      - name: Stop application
+        if: always()
+        run: docker compose down
