@@ -45,17 +45,37 @@ jobs:
               echo "Backend is ready"
               exit 0
             fi
+
             echo "Waiting for backend..."
             sleep 2
           done
+
           echo "Backend failed to start"
-          docker compose logs
+          docker compose ps
+          docker compose logs backend
           exit 1
 
       - name: Test FastAPI backend
         run: |
           curl --fail http://localhost:8000/todo
           echo "Backend API test passed"
+
+      - name: Wait for frontend
+        run: |
+          for i in {1..30}; do
+            if curl --fail http://localhost:8080; then
+              echo "Frontend is ready"
+              exit 0
+            fi
+
+            echo "Waiting for frontend..."
+            sleep 2
+          done
+
+          echo "Frontend failed to start"
+          docker compose ps
+          docker compose logs frontend
+          exit 1
 
       - name: Test frontend
         run: |
